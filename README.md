@@ -2,11 +2,33 @@
 
 Turn one Google Doc into a chatbot that anyone with the link can ask. It runs on Google Apps Script and the free tier of the Gemini API, so there is no server to rent.
 
-> **Status, 15 December 2026:** the automated tests pass, but they use stand-ins for Google's services. A live deployment has not been tested yet.
+> **Status, 15 December 2026:** the sample app and its tests run on Node.js with stand-ins for Google's services. Gemini mode and a live Google deployment have not been tested yet.
 
 From [@thearchitectslog](https://www.instagram.com/thearchitectslog/) (BUILD AI CHEAP).
 
-## Set it up
+## Try it now
+
+You need [Node.js](https://nodejs.org) 20 or newer. There is nothing else to install and no key is needed.
+
+```sh
+git clone https://github.com/vijay8090/google-doc-chatbot
+cd google-doc-chatbot
+npm start
+```
+
+Open http://localhost:3000. You get a sample shop FAQ you can edit, next to the working chatbot.
+
+Without a key it runs in **demo mode**: there is no AI, it finds the matching line in the notes. For real Gemini answers, start it with your own key:
+
+```sh
+GEMINI_API_KEY=your-key npm start
+```
+
+In Windows PowerShell: `$env:GEMINI_API_KEY="your-key"; npm start`
+
+The sample runs the same `src/Code.gs` and `src/Index.html` that you put on Google below.
+
+## Put it online with your own Google Doc
 
 1. Write your questions and answers in a Google Doc. Copy the Doc ID: the part of its address between `/d/` and `/edit`.
 2. Get an API key at [aistudio.google.com](https://aistudio.google.com).
@@ -39,6 +61,6 @@ If all your visitors have Google accounts, [sharing a Gemini Notebook](https://s
 
 ## Develop
 
-`npm test` runs the tests. They use stand-ins for Google's services and need no API key.
+`npm test` runs the tests. They need no API key. The sample app lives in `demo/`.
 
 MIT licence.
