@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../src/Code.gs'), 'utf8');
 
-function load({ props = {}, status = 200, body, doc = 'Sunday: 9 to 2', fetchThrows = false } = {}) {
+function load({ props = {}, status = 200, statuses = [], body, doc = 'Sunday: 9 to 2', fetchThrows = false } = {}) {
   const store = { GEMINI_API_KEY: 'test-key', DOC_ID: 'doc1', ...props };
   const calls = { fetch: [], docReads: 0 }, cache = {};
   const ctx = {
@@ -13,13 +13,14 @@ function load({ props = {}, status = 200, body, doc = 'Sunday: 9 to 2', fetchThr
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => store[k] ?? null, setProperty: (k, v) => { store[k] = v; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    Utilities: { formatDate: () => '2026-12-15' },
+    Utilities: { formatDate: () => '2026-12-15', sleep() {} },
     Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
     DocumentApp: { openById: () => { calls.docReads++; return { getBody: () => ({ getText: () => doc }) }; } },
     UrlFetchApp: { fetch: (url, options) => {
       if (fetchThrows) throw new Error('network');
       calls.fetch.push({ url, options });
-      return { getResponseCode: () => status, getContentText: () => body ?? JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Yes, 9 to 2.' }] } }] }) };
+      const code = statuses.length ? statuses.shift() : status;
+      return { getResponseCode: () => code, getContentText: () => body ?? JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Yes, 9 to 2.' }] } }] }) };
     } }
   };
   vm.runInNewContext(source, ctx);
@@ -68,4 +69,24 @@ test('API errors never leak to the visitor', () => {
 });
 test('blocked or empty model replies get a friendly message', () => {
   assert.match(load({ body: JSON.stringify({ candidates: [] }) }).ask('hi'), /could not answer/);
+});
+test('retries when Gemini is busy', () => {
+  const { ask, calls, store } = load({ statuses: [503, 200] });
+  assert.equal(ask('hi'), 'Yes, 9 to 2.');
+  assert.equal(calls.fetch.length, 2);
+  assert.equal(store.USAGE, '2026-12-15:1');
+});
+test('uses the fallback model when the first one stays busy', () => {
+  const { ask, calls } = load({ statuses: [503, 503, 200] });
+  assert.equal(ask('hi'), 'Yes, 9 to 2.');
+  assert.match(calls.fetch[2].url, /gemini-3\.1-flash-lite/);
+});
+test('says so when every model is busy', () => {
+  const { ask, calls } = load({ status: 503 });
+  assert.match(ask('hi'), /busy right now/);
+  assert.equal(calls.fetch.length, 4);
+});
+test('does not retry or switch model when a limit is reached', () => {
+  const { ask, calls } = load({ status: 429 }); ask('hi');
+  assert.equal(calls.fetch.length, 1);
 });
