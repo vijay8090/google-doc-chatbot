@@ -7,15 +7,14 @@ const source = fs.readFileSync(path.join(__dirname, '../src/Code.gs'), 'utf8');
 
 function load({ props = {}, status = 200, statuses = [], body, doc = 'Sunday: 9 to 2', fetchThrows = false } = {}) {
   const store = { GEMINI_API_KEY: 'test-key', DOC_ID: 'doc1', ...props };
-  const calls = { fetch: [], docReads: 0 }, cache = {};
+  const calls = { fetch: [] };
   const ctx = {
     console: { error() {}, warn() {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => store[k] ?? null, setProperty: (k, v) => { store[k] = v; } }) },
-    CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     Utilities: { formatDate: () => '2026-12-15', sleep() {} },
     Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
-    DocumentApp: { openById: () => { calls.docReads++; return { getBody: () => ({ getText: () => doc }) }; } },
+    DocumentApp: { openById: () => ({ getBody: () => ({ getText: () => doc }) }) },
     UrlFetchApp: { fetch: (url, options) => {
       if (fetchThrows) throw new Error('network');
       calls.fetch.push({ url, options });
@@ -24,7 +23,7 @@ function load({ props = {}, status = 200, statuses = [], body, doc = 'Sunday: 9 
     } }
   };
   vm.runInNewContext(source, ctx);
-  return { ask: ctx.ask, calls, store };
+  return { ask: ctx.ask, calls, store, setDoc: text => { doc = text; } };
 }
 
 test('answers from the Doc and keeps the key out of the URL', () => {
@@ -37,9 +36,10 @@ test('answers from the Doc and keeps the key out of the URL', () => {
   assert.match(sent.system_instruction.parts[0].text, /Sunday: 9 to 2/);
   assert.equal(sent.contents[0].parts[0].text, 'Open Sunday?');
 });
-test('reads the Doc once while it is cached', () => {
-  const { ask, calls } = load(); ask('a'); ask('b');
-  assert.equal(calls.docReads, 1);
+test('an edit to the Doc shows up in the next question', () => {
+  const { ask, calls, setDoc } = load({ doc: 'Sunday: 9 to 2' });
+  ask('a'); setDoc('Sunday: 9 to 12'); ask('b');
+  assert.match(JSON.parse(calls.fetch[1].options.payload).system_instruction.parts[0].text, /Sunday: 9 to 12/);
 });
 test('empty questions cost nothing', () => {
   const { ask, calls, store } = load();
