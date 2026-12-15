@@ -34,14 +34,12 @@
 
   /** props persists between questions; callGemini(url, options) returns { status, body }. */
   function services({ notes, props, callGemini, sleep = () => {} }) {
-    const cache = {};
     return {
       console,
       PropertiesService: { getScriptProperties: () => ({
         getProperty: k => (k in props ? props[k] : null),
         setProperty: (k, v) => { props[k] = String(v); }
       }) },
-      CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; } }) },
       LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
       Utilities: { formatDate: date => date.toISOString().slice(0, 10), sleep },
       Session: { getScriptTimeZone: () => 'UTC' },
