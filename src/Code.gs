@@ -14,7 +14,6 @@ const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 const DEFAULT_DAILY_LIMIT = 200;
 const MAX_QUESTION_CHARS = 500;
 const MAX_DOC_CHARS = 60000;
-const DOC_CACHE_SECONDS = 300;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -102,14 +101,9 @@ function readAnswer_(body) {
   return answer || 'I could not answer that. Please try another question.';
 }
 
+/** Reads the Doc for every question, so edits show up straight away. */
 function readDoc_(docId) {
-  const cache = CacheService.getScriptCache();
-  const cached = cache.get('doc');
-  if (cached) return cached;
-  const text = DocumentApp.openById(docId).getBody().getText().slice(0, MAX_DOC_CHARS);
-  // A cache value can hold 100 KB, so long non-Latin Docs may not fit. That only costs speed.
-  try { cache.put('doc', text, DOC_CACHE_SECONDS); } catch (err) { console.warn(err); }
-  return text;
+  return DocumentApp.openById(docId).getBody().getText().slice(0, MAX_DOC_CHARS);
 }
 
 /** Anyone with the link can ask, so cap the questions per day. */
