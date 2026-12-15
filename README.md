@@ -2,6 +2,14 @@
 
 Turn one Google Doc into a chatbot that anyone with the link can ask. It runs on Google Apps Script and the free tier of the Gemini API, so there is no server to rent.
 
+[![Asking the demo about Sunday hours, changing the notes, then asking again and getting the new hours](docs/demo.gif)](https://vijay8090.github.io/google-doc-chatbot/)
+
+**[Try the live demo](https://vijay8090.github.io/google-doc-chatbot/)**. Edit the notes, ask again, and the answer changes. The animation shows demo mode, which matches lines in the notes without AI.
+
+With a Gemini key it understands questions in other languages too. This is the real version answering in Tamil from an English Doc:
+
+<img src="docs/gemini-answer.png" alt="The Gemini chatbot, asked in Tamil whether the shop delivers, answers in Tamil: yes, within 3 km, free above 500 rupees" width="640">
+
 > **Tested live on 15 December 2026** on Google Apps Script with a free Gemini key. It answered from the Doc in English and Tamil, and said "I don't know" to a question the Doc doesn't cover and to a request to ignore its rules. Answers took 3 to 17 seconds. Not tested yet: running the sample on your computer with a Gemini key.
 
 From [@thearchitectslog](https://www.instagram.com/thearchitectslog/) (BUILD AI CHEAP).
@@ -42,7 +50,7 @@ The sample runs the same `src/Code.gs` and `src/Index.html` that you put on Goog
 
 Google shows a "Google hasn't verified this app" warning when you approve. That is normal for a script you made yourself. Continue only if the developer shown is your own account.
 
-Changed the code later? Publish a new version from **Deploy > Manage deployments**. Changes to the Doc show up within about five minutes.
+Changed the code later? Publish a new version from **Deploy > Manage deployments**. Changes to the Doc show up in the next answer, with no need to publish again.
 
 ## Optional settings
 
