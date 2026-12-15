@@ -8,6 +8,10 @@ From [@thearchitectslog](https://www.instagram.com/thearchitectslog/) (BUILD AI 
 
 ## Try it now
 
+**In your browser:** https://vijay8090.github.io/google-doc-chatbot/ (demo mode, nothing to install)
+
+**On your computer:**
+
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing else to install and no key is needed.
 
 ```sh
@@ -18,7 +22,7 @@ npm start
 
 Open http://localhost:3000. You get a sample shop FAQ you can edit, next to the working chatbot.
 
-Without a key it runs in **demo mode**: there is no AI, it finds the matching line in the notes. For real Gemini answers, start it with your own key:
+Without a key it runs in **demo mode**: there is no AI, it finds the matching line in the notes, and nothing you type leaves your browser. For real Gemini answers, start it with your own key:
 
 ```sh
 GEMINI_API_KEY=your-key npm start
