@@ -52,6 +52,7 @@ const server = http.createServer((req, res) => {
         const { question, notes } = JSON.parse(body);
         const answer = StandIns.ask(fs.readFileSync(path.join(root, 'src/Code.gs'), 'utf8'), {
           notes: String(notes || ''), props: key ? props : { ...props, GEMINI_API_KEY: 'demo' },
+          sleep: ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
           callGemini: key ? callGemini : (u, o) => StandIns.demoGemini(JSON.parse(o.payload))
         }, question);
         send(200, 'application/json', JSON.stringify({ answer }));

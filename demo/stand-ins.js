@@ -33,7 +33,7 @@
   }
 
   /** props persists between questions; callGemini(url, options) returns { status, body }. */
-  function services({ notes, props, callGemini }) {
+  function services({ notes, props, callGemini, sleep = () => {} }) {
     const cache = {};
     return {
       console,
@@ -43,7 +43,7 @@
       }) },
       CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; } }) },
       LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-      Utilities: { formatDate: date => date.toISOString().slice(0, 10) },
+      Utilities: { formatDate: date => date.toISOString().slice(0, 10), sleep },
       Session: { getScriptTimeZone: () => 'UTC' },
       DocumentApp: { openById: () => ({ getBody: () => ({ getText: () => notes }) }) },
       UrlFetchApp: { fetch: (url, options) => {
