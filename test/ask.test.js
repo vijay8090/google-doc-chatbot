@@ -1,0 +1,71 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../src/Code.gs'), 'utf8');
+
+function load({ props = {}, status = 200, body, doc = 'Sunday: 9 to 2', fetchThrows = false } = {}) {
+  const store = { GEMINI_API_KEY: 'test-key', DOC_ID: 'doc1', ...props };
+  const calls = { fetch: [], docReads: 0 }, cache = {};
+  const ctx = {
+    console: { error() {}, warn() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => store[k] ?? null, setProperty: (k, v) => { store[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    Utilities: { formatDate: () => '2026-12-15' },
+    Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
+    DocumentApp: { openById: () => { calls.docReads++; return { getBody: () => ({ getText: () => doc }) }; } },
+    UrlFetchApp: { fetch: (url, options) => {
+      if (fetchThrows) throw new Error('network');
+      calls.fetch.push({ url, options });
+      return { getResponseCode: () => status, getContentText: () => body ?? JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Yes, 9 to 2.' }] } }] }) };
+    } }
+  };
+  vm.runInNewContext(source, ctx);
+  return { ask: ctx.ask, calls, store };
+}
+
+test('answers from the Doc and keeps the key out of the URL', () => {
+  const { ask, calls } = load();
+  assert.equal(ask('Open Sunday?'), 'Yes, 9 to 2.');
+  const { url, options } = calls.fetch[0];
+  assert.match(url, /models\/gemini-3\.5-flash-lite:generateContent$/);
+  assert.equal(options.headers['x-goog-api-key'], 'test-key');
+  const sent = JSON.parse(options.payload);
+  assert.match(sent.system_instruction.parts[0].text, /Sunday: 9 to 2/);
+  assert.equal(sent.contents[0].parts[0].text, 'Open Sunday?');
+});
+test('reads the Doc once while it is cached', () => {
+  const { ask, calls } = load(); ask('a'); ask('b');
+  assert.equal(calls.docReads, 1);
+});
+test('empty questions cost nothing', () => {
+  const { ask, calls, store } = load();
+  assert.equal(ask('   '), 'Please type a question.'); ask(null);
+  assert.equal(calls.fetch.length, 0); assert.equal(store.USAGE, undefined);
+});
+test('long questions are cut to 500 characters', () => {
+  const { ask, calls } = load(); ask('x'.repeat(5000));
+  assert.equal(JSON.parse(calls.fetch[0].options.payload).contents[0].parts[0].text.length, 500);
+});
+test('stops at the daily limit and resets on a new day', () => {
+  const { ask, calls, store } = load({ props: { DAILY_LIMIT: '2' } });
+  ask('1'); ask('2');
+  assert.match(ask('3'), /limit is reached/);
+  assert.equal(calls.fetch.length, 2);
+  store.USAGE = '2026-12-14:2';
+  assert.equal(ask('4'), 'Yes, 9 to 2.');
+});
+test('missing setup is explained without details', () => {
+  assert.equal(load({ props: { GEMINI_API_KEY: null } }).ask('hi'), 'This chatbot is not set up yet.');
+});
+test('API errors never leak to the visitor', () => {
+  assert.match(load({ status: 429 }).ask('hi'), /free limit is reached/);
+  const r = load({ status: 400, body: 'secret detail' }).ask('hi');
+  assert.doesNotMatch(r, /secret/);
+  assert.match(load({ fetchThrows: true }).ask('hi'), /Something went wrong/);
+});
+test('blocked or empty model replies get a friendly message', () => {
+  assert.match(load({ body: JSON.stringify({ candidates: [] }) }).ask('hi'), /could not answer/);
+});
