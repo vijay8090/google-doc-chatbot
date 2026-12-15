@@ -6,9 +6,11 @@
  *   GEMINI_API_KEY  required  key from aistudio.google.com
  *   DOC_ID          required  the part of the Doc URL between /d/ and /edit
  *   MODEL           optional  default gemini-3.5-flash-lite
+ *   FALLBACK_MODEL  optional  used when MODEL is busy, default gemini-3.1-flash-lite
  *   DAILY_LIMIT     optional  questions answered per day, default 200
  */
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 const DEFAULT_DAILY_LIMIT = 200;
 const MAX_QUESTION_CHARS = 500;
 const MAX_DOC_CHARS = 60000;
@@ -34,16 +36,11 @@ function ask(question) {
 
   let response;
   try {
-    const model = props.getProperty('MODEL') || DEFAULT_MODEL;
-    response = UrlFetchApp.fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
-      {
-        method: 'post',
-        contentType: 'application/json',
-        headers: { 'x-goog-api-key': key },
-        payload: JSON.stringify(buildRequest_(readDoc_(docId), text)),
-        muteHttpExceptions: true
-      });
+    const models = [
+      props.getProperty('MODEL') || DEFAULT_MODEL,
+      props.getProperty('FALLBACK_MODEL') || DEFAULT_FALLBACK_MODEL
+    ];
+    response = callGemini_(key, models, buildRequest_(readDoc_(docId), text));
   } catch (err) {
     console.error(err);
     return 'Something went wrong. Please try again.';
@@ -51,11 +48,34 @@ function ask(question) {
 
   const status = response.getResponseCode();
   if (status === 429) return 'The free limit is reached for now. Please try again later.';
+  if (status >= 500) return 'The AI is busy right now. Please try again in a minute.';
   if (status !== 200) {
     console.error('Gemini API returned ' + status + ': ' + response.getContentText());
     return 'Something went wrong. Please try again.';
   }
   return readAnswer_(response.getContentText());
+}
+
+/** Gemini sometimes answers "busy" (5xx). Try twice, then try the fallback model. */
+function callGemini_(key, models, request) {
+  let response;
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      response = UrlFetchApp.fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+        {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { 'x-goog-api-key': key },
+          payload: JSON.stringify(request),
+          muteHttpExceptions: true
+        });
+      if (response.getResponseCode() < 500) return response;
+      console.warn(model + ' returned ' + response.getResponseCode() + ', attempt ' + attempt);
+      Utilities.sleep(attempt * 1000);
+    }
+  }
+  return response;
 }
 
 function buildRequest_(notes, question) {
