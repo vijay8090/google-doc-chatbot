@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Doc chatbot demo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #46581c; color: #fff3da; }
+  header { max-width: 1040px; margin: 0 auto; padding: 32px 20px 12px; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 0 0 8px; }
+  header p { margin: 0; max-width: 62ch; }
+  a { color: #a9d3f5; }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 40px; display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  section { background: #fff3da; color: #1b250b; border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; min-height: 460px; }
+  h2 { font-size: 17px; margin: 0; padding: 14px 20px; background: #1b250b; color: #fff3da; }
+  textarea { flex: 1; width: 100%; border: 0; resize: none; padding: 20px; font: 16px/1.7 ui-monospace, Menlo, monospace; background: transparent; color: inherit; }
+  textarea:focus-visible { outline: 3px solid #2f6f9f; outline-offset: -3px; }
+  iframe { flex: 1; border: 0; width: 100%; min-height: 400px; }
+  #mode { display: inline-block; margin-top: 12px; padding: 6px 12px; background: #1b250b; border-radius: 4px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } section { min-height: 380px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Google Doc chatbot demo</h1>
+  <p>Edit the notes as if they were your Google Doc, then ask a question. This runs the real <code>src/Code.gs</code> and <code>src/Index.html</code>.</p>
+  <span id="mode" role="status">Loading...</span>
+</header>
+<main>
+  <section>
+    <h2 id="notes-title">Your notes</h2>
+    <textarea id="notes" aria-labelledby="notes-title" spellcheck="false"></textarea>
+  </section>
+  <section>
+    <h2>Your chatbot</h2>
+    <iframe id="bot" title="Chatbot"></iframe>
+  </section>
+</main>
+<script src="stand-ins.js"></script>
+<script>
+  const read = path => fetch(path).then(r => { if (!r.ok) throw new Error(path); return r.text(); });
+  const props = { GEMINI_API_KEY: 'demo', DOC_ID: 'demo' };
+  (async () => {
+    const mode = document.getElementById('mode');
+    try {
+      const [code, page, faq] = await Promise.all([read('../src/Code.gs'), read('../src/Index.html'), read('sample-faq.txt')]);
+      const gemini = await fetch('../mode').then(r => r.ok ? r.text() : '').catch(() => '') === 'gemini';
+      const notes = document.getElementById('notes');
+      notes.value = faq.trim();
+      mode.textContent = gemini
+        ? 'Gemini mode: answers come from the Gemini API.'
+        : 'Demo mode: no AI here. It finds the matching line in your notes.';
+      window.askBot = async question => {
+        if (!gemini) return StandIns.ask(code, { notes: notes.value, props, callGemini: (url, o) => StandIns.demoGemini(JSON.parse(o.payload)) }, question);
+        const r = await fetch('../ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, notes: notes.value }) });
+        if (!r.ok) throw new Error('ask failed');
+        return (await r.json()).answer;
+      };
+      // The page expects google.script.run, which Google adds on a real deployment.
+      const bridge = '<script>window.google={script:{get run(){let ok,bad;const run={withSuccessHandler(f){ok=f;return run},withFailureHandler(f){bad=f;return run},ask(q){parent.askBot(q).then(ok,bad)}};return run}}}<\/script>';
+      document.getElementById('bot').srcdoc = page.replace('<head>', () => '<head>' + bridge);
+    } catch (err) {
+      mode.textContent = 'The demo could not load. Run "npm start" and open the address it prints.';
+    }
+  })();
+</script>
+</body>
+</html>
