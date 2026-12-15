@@ -17,14 +17,17 @@
   textarea { flex: 1; width: 100%; border: 0; resize: none; padding: 20px; font: 16px/1.7 ui-monospace, Menlo, monospace; background: transparent; color: inherit; }
   textarea:focus-visible { outline: 3px solid #2f6f9f; outline-offset: -3px; }
   iframe { flex: 1; border: 0; width: 100%; min-height: 400px; }
+  .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 0; background: #f6f1e4; }
+  .ask button { font: inherit; font-size: 15px; min-height: 44px; padding: 8px 14px; border: 2px solid #1b250b; border-radius: 6px; background: #a9d3f5; color: #1b250b; cursor: pointer; }
+  footer { max-width: 1040px; margin: 0 auto; padding: 0 20px 40px; }
   #mode { display: inline-block; margin-top: 12px; padding: 6px 12px; background: #1b250b; border-radius: 4px; }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; } section { min-height: 380px; } }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } section { min-height: 380px; } .bot { order: -1; } h1 { font-size: 26px; } header { padding-top: 24px; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Google Doc chatbot demo</h1>
-  <p>Edit the notes as if they were your Google Doc, then ask a question. This runs the real <code>src/Code.gs</code> and <code>src/Index.html</code>.</p>
+  <p>Ask the sample shop a question. Then edit the notes, as if they were your Google Doc, and ask again.</p>
   <span id="mode" role="status">Loading...</span>
 </header>
 <main>
@@ -32,11 +35,17 @@
     <h2 id="notes-title">Your notes</h2>
     <textarea id="notes" aria-labelledby="notes-title" spellcheck="false"></textarea>
   </section>
-  <section>
+  <section class="bot">
     <h2>Your chatbot</h2>
+    <div class="ask" id="samples" hidden>
+      <button type="button">Are you open on Sunday?</button>
+      <button type="button">Do you deliver?</button>
+      <button type="button">Can I pay by card?</button>
+    </div>
     <iframe id="bot" title="Chatbot"></iframe>
   </section>
 </main>
+<footer>Build your own for ₹0 a month, with real AI answers: <a href="https://github.com/vijay8090/google-doc-chatbot">github.com/vijay8090/google-doc-chatbot</a>. Made by <a href="https://www.instagram.com/thearchitectslog/">@thearchitectslog</a>.</footer>
 <script src="stand-ins.js"></script>
 <script>
   const read = path => fetch(path).then(r => { if (!r.ok) throw new Error(path); return r.text(); });
@@ -59,7 +68,16 @@
       };
       // The page expects google.script.run, which Google adds on a real deployment.
       const bridge = '<script>window.google={script:{get run(){let ok,bad;const run={withSuccessHandler(f){ok=f;return run},withFailureHandler(f){bad=f;return run},ask(q){parent.askBot(q).then(ok,bad)}};return run}}}<\/script>';
-      document.getElementById('bot').srcdoc = page.replace('<head>', () => '<head>' + bridge);
+      const bot = document.getElementById('bot');
+      const samples = document.getElementById('samples');
+      bot.addEventListener('load', () => { samples.hidden = false; });
+      samples.addEventListener('click', event => {
+        const page = bot.contentDocument;
+        if (event.target.tagName !== 'BUTTON' || page.getElementById('send').disabled) return;
+        page.getElementById('question').value = event.target.textContent;
+        page.getElementById('send').click();
+      });
+      bot.srcdoc = page.replace('<head>', () => '<head>' + bridge);
     } catch (err) {
       mode.textContent = 'The demo could not load. Run "npm start" and open the address it prints.';
     }
